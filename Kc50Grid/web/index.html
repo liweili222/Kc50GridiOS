@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0B1220">
+<title>科创50趋势助手</title>
+<style>
+  :root {
+    --bg: #0B1220;
+    --card: #151C2C;
+    --card2: #101827;
+    --line: #232C3D;
+    --text: #E8EDF7;
+    --muted: #8A93A6;
+    --dim: #5F6B80;
+    --blue: #4C6FFF;
+    --green: #22C55E;
+    --red: #EF4444;
+    --orange: #F59E0B;
+    --purple: #A78BFA;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, "HarmonyOS Sans SC", Roboto, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    -webkit-user-select: none; user-select: none;
+    overflow: hidden;
+  }
+  button, input, select { font-family: inherit; }
+  button { cursor: pointer; }
+  #app { width: 100%; height: 100%; display: flex; flex-direction: column; }
+  .top {
+    flex: 0 0 auto; padding: 16px 16px 10px;
+    background: linear-gradient(180deg, #111A2C 0%, #0B1220 100%);
+    border-bottom: 1px solid var(--line);
+  }
+  #app.hide-top .top { display: none; }
+  .brand-row { display: flex; align-items: center; justify-content: space-between; }
+  .brand { font-size: 17px; line-height: 22px; font-weight: 700; letter-spacing: 0.3px; }
+  .badge {
+    font-size: 10px; line-height: 14px; padding: 3px 7px; border-radius: 7px;
+    color: #F59E0B; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.25);
+  }
+  .quote-head { display: flex; align-items: flex-end; margin-top: 12px; }
+  .quote-name { flex: 1 1 auto; min-width: 0; }
+  .quote-name b { display: block; font-size: 13px; line-height: 18px; color: var(--muted); font-weight: 500; }
+  .quote-name span { display: block; margin-top: 2px; font-size: 10px; line-height: 14px; color: var(--dim); }
+  .price-box { text-align: right; }
+  .price { font-size: 32px; line-height: 36px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .change { margin-top: 2px; font-size: 13px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .up { color: var(--red); }
+  .down { color: var(--green); }
+  .flat { color: var(--muted); }
+  .quote-meta {
+    display: flex; gap: 12px; margin-top: 10px; font-size: 10px; line-height: 14px; color: var(--dim);
+    flex-wrap: wrap;
+  }
+  .status-row {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 8px; font-size: 10px; line-height: 14px; color: var(--dim);
+  }
+  .status-row .right { color: var(--muted); }
+  .refresh-btn {
+    border: 0; background: transparent; color: var(--blue); font-size: 11px; padding: 2px 0;
+  }
+  main {
+    flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 12px 16px 92px;
+  }
+  main::-webkit-scrollbar { width: 0; height: 0; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .card-title { display: flex; align-items: center; justify-content: space-between; font-size: 13px; line-height: 18px; font-weight: 600; }
+  .card-sub { margin-top: 3px; font-size: 10px; line-height: 14px; color: var(--dim); }
+  .muted { color: var(--muted); }
+  .tiny { font-size: 10px; line-height: 14px; color: var(--dim); }
+  .signal-card { border-left: 4px solid var(--blue); }
+  .signal-card.buy { border-left-color: var(--green); }
+  .signal-card.sell { border-left-color: var(--red); }
+  .signal-card.wait { border-left-color: var(--orange); }
+  .signal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .signal-title { font-size: 22px; line-height: 28px; font-weight: 800; }
+  .signal-title.buy { color: var(--green); }
+  .signal-title.sell { color: var(--red); }
+  .signal-title.wait { color: var(--orange); }
+  .signal-side { font-size: 10px; line-height: 14px; color: var(--dim); text-align: right; }
+  .signal-desc { margin-top: 8px; font-size: 12px; line-height: 18px; color: var(--muted); }
+  .signal-reason { margin-top: 6px; font-size: 11px; line-height: 16px; color: var(--dim); }
+  .signal-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .btn {
+    border: 0; border-radius: 10px; height: 38px; padding: 0 12px;
+    font-size: 13px; font-weight: 600; outline: none;
+  }
+  .btn-primary { background: var(--blue); color: #FFF; }
+  .btn-green { background: var(--green); color: #06210F; }
+  .btn-red { background: var(--red); color: #FFF; }
+  .btn-ghost { background: #1C2536; color: var(--text); border: 1px solid var(--line); }
+  .btn-small { height: 30px; border-radius: 8px; font-size: 11px; padding: 0 10px; }
+  .btn:disabled { opacity: 0.4; }
+  .btn-block { width: 100%; }
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .metric { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; }
+  .metric .k { font-size: 10px; line-height: 14px; color: var(--dim); }
+  .metric .v { margin-top: 3px; font-size: 14px; line-height: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .chart-wrap { margin-top: 10px; width: 100%; height: 170px; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  #chart { width: 100%; height: 100%; display: block; }
+  .legend { display: flex; gap: 10px; margin-top: 8px; font-size: 9px; color: var(--dim); flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 10px; height: 2px; margin-right: 3px; vertical-align: middle; }
+  .grid-preview { margin-top: 8px; }
+  .grid-row {
+    display: flex; align-items: center; gap: 8px; padding: 7px 2px;
+    border-bottom: 1px solid rgba(35, 44, 61, 0.7); font-size: 11px; line-height: 15px;
+  }
+  .grid-row:last-child { border-bottom: 0; }
+  .grid-row.current {
+    background: rgba(76, 111, 255, 0.12); border: 1px solid rgba(76, 111, 255, 0.4);
+    border-radius: 9px; padding: 7px 8px; margin: 3px 0;
+  }
+  .grid-row .lv { width: 58px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid-row .side { width: 38px; text-align: center; font-size: 9px; padding: 2px 0; border-radius: 5px; }
+  .grid-row .side.buy { color: var(--green); background: rgba(34, 197, 94, 0.12); }
+  .grid-row .side.sell { color: var(--red); background: rgba(239, 68, 68, 0.12); }
+  .grid-row .desc { flex: 1 1 auto; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .grid-row .badge2 { font-size: 9px; color: var(--dim); }
+  .grid-row.current .desc { color: var(--text); }
+  .grid-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+  .lot-list { margin-top: 8px; }
+  .lot-row { display: flex; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid rgba(35,44,61,0.7); font-size: 11px; color: var(--muted); }
+  .lot-row:last-child { border-bottom: 0; }
+  .lot-row .grow { flex: 1 1 auto; min-width: 0; }
+  .paper-total { font-size: 28px; line-height: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .paper-return { margin-top: 3px; font-size: 12px; font-weight: 600; }
+  .paper-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .list { margin-top: 6px; }
+  .list-row { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid rgba(35,44,61,0.7); }
+  .list-row:last-child { border-bottom: 0; }
+  .list-row .time { flex: 0 0 46px; font-size: 9px; line-height: 13px; color: var(--dim); }
+  .list-row .body { flex: 1 1 auto; min-width: 0; font-size: 11px; line-height: 16px; color: var(--muted); }
+  .list-row .body b { color: var(--text); font-weight: 600; }
+  .tag { display: inline-block; font-size: 9px; line-height: 12px; padding: 1px 5px; border-radius: 5px; margin-right: 4px; }
+  .tag.buy { color: var(--green); background: rgba(34,197,94,0.12); }
+  .tag.sell { color: var(--red); background: rgba(239,68,68,0.12); }
+  .tag.info { color: var(--blue); background: rgba(76,111,255,0.12); }
+  .tag.warn { color: var(--orange); background: rgba(245,158,11,0.12); }
+  .empty-list { padding: 18px 0; text-align: center; font-size: 11px; color: var(--dim); }
+  .setting-group { margin-top: 12px; }
+  .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(35,44,61,0.7); }
+  .setting-row:last-child { border-bottom: 0; }
+  .setting-label { flex: 1 1 auto; font-size: 12px; line-height: 17px; color: var(--muted); }
+  .setting-label small { display: block; margin-top: 2px; font-size: 9px; line-height: 13px; color: var(--dim); }
+  .setting-control { flex: 0 0 auto; }
+  .setting-control input[type="number"], .setting-control input[type="text"], .setting-control select {
+    width: 116px; height: 34px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--card2); color: var(--text); font-size: 12px; padding: 0 8px; outline: none;
+    text-align: right;
+  }
+  .setting-control select { text-align: left; }
+  .switch { position: relative; display: inline-block; width: 44px; height: 26px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: #2A3345; border-radius: 13px; transition: 0.15s;
+  }
+  .switch span:before {
+    content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px;
+    background: #8A93A6; border-radius: 50%; transition: 0.15s;
+  }
+  .switch input:checked + span { background: rgba(76,111,255,0.35); }
+  .switch input:checked + span:before { transform: translateX(18px); background: var(--blue); }
+  .settings-actions { display: flex; gap: 8px; margin-top: 14px; }
+  .settings-actions .btn { flex: 1; }
+  .note { margin-top: 10px; font-size: 10px; line-height: 15px; color: var(--dim); }
+  .idx-card { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
+  .idx-card.primary { border-color: rgba(76,111,255,0.55); background: rgba(76,111,255,0.08); }
+  .idx-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .idx-name { font-size: 13px; line-height: 18px; font-weight: 700; }
+  .idx-name span { color: var(--dim); font-weight: 500; font-size: 10px; margin-left: 4px; }
+  .idx-tag { font-style: normal; font-size: 9px; color: var(--blue); background: rgba(76,111,255,0.15); padding: 1px 5px; border-radius: 5px; margin-left: 4px; }
+  .idx-price { font-size: 15px; line-height: 20px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .idx-price span { font-size: 11px; font-weight: 600; margin-left: 4px; }
+  .idx-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .idx-cell { background: rgba(11,18,32,0.55); border: 1px solid rgba(35,44,61,0.9); border-radius: 9px; padding: 6px 7px; min-width: 0; }
+  .idx-cell .k { font-size: 9px; line-height: 13px; color: var(--dim); }
+  .idx-cell .v { margin-top: 2px; font-size: 12px; line-height: 16px; font-weight: 700; }
+  .idx-cell .s { margin-top: 2px; font-size: 9px; line-height: 12px; color: var(--muted); word-break: break-all; }
+  .idx-mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .idx-mini { background: var(--card2); border: 1px solid var(--line); border-radius: 11px; padding: 8px 9px; min-width: 0; }
+  .idx-mini.primary { border-color: rgba(76,111,255,0.55); background: rgba(76,111,255,0.08); }
+  .im-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+  .im-name { font-size: 12px; line-height: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .im-name em { font-style: normal; font-size: 8px; line-height: 12px; color: var(--blue); background: rgba(76,111,255,0.15); padding: 0 4px; border-radius: 4px; margin-left: 3px; vertical-align: 1px; }
+  .im-code { flex: 0 0 auto; font-size: 9px; line-height: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .im-price { margin-top: 3px; font-size: 14px; line-height: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .im-price span { font-size: 10px; font-weight: 600; margin-left: 2px; }
+  .im-line { display: flex; align-items: baseline; gap: 4px; margin-top: 3px; font-size: 9px; line-height: 13px; color: var(--dim); white-space: nowrap; }
+  .im-line b { font-size: 11px; line-height: 14px; font-weight: 700; }
+  .im-line i { font-style: normal; font-size: 9px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  .order-sheet {
+    margin-top: 10px; background: var(--card2); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px; font-size: 11px; line-height: 18px; color: var(--muted);
+    white-space: pre-wrap; word-break: break-all; -webkit-user-select: text; user-select: text;
+  }
+  .warn-text { color: var(--orange); }
+  .danger-text { color: var(--red); }
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    display: flex; align-items: stretch; height: calc(56px + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: rgba(13, 19, 32, 0.97); border-top: 1px solid var(--line);
+    backdrop-filter: blur(10px);
+  }
+  .tab-btn {
+    flex: 1; border: 0; background: transparent; color: var(--dim);
+    font-size: 10px; line-height: 14px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 3px; padding: 0;
+  }
+  .tab-btn .dot { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+  .tab-btn.active { color: var(--blue); }
+  .tab-btn.active .dot { background: var(--blue); }
+  .toast {
+    position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%) translateY(10px);
+    background: rgba(30, 41, 59, 0.96); color: #FFF; font-size: 12px; line-height: 17px;
+    padding: 8px 14px; border-radius: 10px; opacity: 0; visibility: hidden;
+    transition: 0.18s; z-index: 50; max-width: 86%; text-align: center;
+  }
+  .toast.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+  .search-row { display: flex; gap: 8px; margin-top: 10px; }
+  .search-input {
+    flex: 1 1 auto; min-width: 0; height: 38px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--card2); color: var(--text); font-size: 13px; padding: 0 10px; outline: none;
+    -webkit-user-select: text; user-select: text;
+  }
+  .search-input::placeholder { color: var(--dim); }
+  .search-btn { flex: 0 0 auto; padding: 0 14px; }
+  .search-results { margin-top: 8px; }
+  .sr-row { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px solid rgba(35,44,61,0.7); }
+  .sr-row:last-child { border-bottom: 0; }
+  .sr-main { flex: 1 1 auto; min-width: 0; }
+  .sr-name { font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sr-name span { margin-left: 6px; font-size: 10px; line-height: 14px; color: var(--dim); font-weight: 400; }
+  .sr-add {
+    flex: 0 0 auto; border: 1px solid rgba(76,111,255,0.45); background: rgba(76,111,255,0.12);
+    color: var(--blue); font-size: 10px; line-height: 14px; height: 28px; padding: 0 9px; border-radius: 8px; font-weight: 600;
+  }
+  .sr-add.added { border-color: var(--line); background: transparent; color: var(--dim); }
+  .wl-row {
+    display: flex; align-items: center; gap: 8px; padding: 9px 2px;
+    border-bottom: 1px solid rgba(35,44,61,0.7);
+  }
+  .wl-row:last-child { border-bottom: 0; }
+  .wl-row.active {
+    background: rgba(76,111,255,0.10); border: 1px solid rgba(76,111,255,0.45);
+    border-radius: 10px; padding: 9px 8px; margin: 3px 0;
+  }
+  .wl-main { flex: 1 1 auto; min-width: 0; }
+  .wl-name { font-size: 13px; line-height: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wl-name span { margin-left: 5px; font-size: 10px; line-height: 14px; color: var(--dim); font-weight: 400; }
+  .wl-sub { margin-top: 3px; font-size: 10px; line-height: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wl-right { flex: 0 0 auto; text-align: right; min-width: 56px; }
+  .wl-price { font-size: 14px; line-height: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .wl-pct { font-size: 10px; line-height: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .wl-del {
+    display: none; flex: 0 0 auto; height: 28px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid rgba(239,68,68,0.55); background: rgba(239,68,68,0.15); color: #EF4444;
+    font-size: 11px; line-height: 14px; font-weight: 600;
+  }
+  .wl-row.show-del .wl-del { display: block; }
+  .wl-row.show-del {
+    background: rgba(239,68,68,0.10); border: 1px solid rgba(239,68,68,0.45);
+    border-radius: 10px; padding: 9px 8px; margin: 3px 0;
+  }
+  .stock-chart-wrap { height: 250px; }
+  #stockChart, #minuteChart { width: 100%; height: 100%; display: block; }
+  .detail-page {
+    position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 30;
+    background: var(--bg); display: none; flex-direction: column;
+  }
+  .detail-page.open { display: flex; }
+  .detail-top {
+    flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 12px 10px; background: #111A2C; border-bottom: 1px solid var(--line);
+  }
+  .detail-back {
+    min-width: 60px; text-align: left; border: 0; background: transparent;
+    color: var(--blue); font-size: 14px; font-weight: 600; padding: 4px 6px;
+  }
+  .detail-top-title {
+    flex: 1 1 auto; min-width: 0; text-align: center; font-size: 15px; line-height: 20px; font-weight: 700;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .detail-top-title small { margin-left: 5px; font-size: 10px; line-height: 14px; color: var(--dim); font-weight: 400; }
+  .detail-top-spacer { flex: 0 0 60px; }
+  .detail-scroll {
+    flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 12px 16px 28px;
+  }
+  .detail-scroll::-webkit-scrollbar { width: 0; height: 0; }
+  .chart-tabs {
+    display: flex; gap: 4px; margin-top: 10px; background: var(--card2);
+    border: 1px solid var(--line); border-radius: 11px; padding: 3px;
+  }
+  .chart-tab {
+    flex: 1 1 auto; height: 34px; border: 0; border-radius: 8px; background: transparent;
+    color: var(--muted); font-size: 12px; font-weight: 600; padding: 0;
+  }
+  .chart-tab.active { background: var(--blue); color: #FFF; }
+  .wl-go { flex: 0 0 auto; color: var(--dim); font-size: 16px; line-height: 20px; padding: 0 2px 0 0; }
+  .hidden { display: none !important; }
+  @media (min-width: 700px) {
+    body { background: #070B14; }
+    #app { max-width: 560px; margin: 0 auto; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+    .detail-page {
+      left: 50%; right: auto; width: 560px; max-width: 100%; transform: translateX(-50%);
+      border-left: 1px solid var(--line); border-right: 1px solid var(--line);
+    }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand-row">
+      <div class="brand">科创50 趋势助手</div>
+      <div class="badge" id="modeBadge">趋势模拟 · 自动成交</div>
+    </div>
+    <div class="quote-head">
+      <div class="quote-name">
+        <b id="quoteName">科创50 · 000688</b>
+        <span id="marketStatus">--</span>
+      </div>
+      <div class="price-box">
+        <div class="price" id="price">--</div>
+        <div class="change flat" id="change">--</div>
+      </div>
+    </div>
+    <div class="quote-meta">
+      <span id="metaOpen">开 --</span>
+      <span id="metaHigh">高 --</span>
+      <span id="metaLow">低 --</span>
+      <span id="metaVol">量 --</span>
+    </div>
+    <div class="status-row">
+      <span id="dataStatus">加载中...</span>
+      <button class="refresh-btn" id="refreshBtn" type="button">刷新</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="panel active" id="tab-overview">
+      <div class="card signal-card wait" id="signalCard">
+        <div class="signal-head">
+          <div class="signal-title wait" id="signalTitle">加载中</div>
+          <div class="signal-side" id="signalSide">MA20 + 斜率</div>
+        </div>
+        <div class="signal-desc" id="signalDesc">正在计算日线 MA20 趋势...</div>
+        <div class="signal-reason" id="signalReason"></div>
+        <div class="signal-actions">
+          <button class="btn btn-primary" id="overviewTrendBtn" type="button">查看趋势</button>
+          <button class="btn btn-ghost" id="copyOrderBtn" type="button" disabled>复制下单</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>关键指标 · 科创50指数</span><span class="tiny" id="indicatorTime">日线</span></div>
+        <div class="metrics">
+          <div class="metric"><div class="k">MA200 趋势</div><div class="v" id="metricMa200">--</div></div>
+          <div class="metric"><div class="k">MA60</div><div class="v" id="metricMa60">--</div></div>
+          <div class="metric"><div class="k">ATR14</div><div class="v" id="metricAtr">--</div></div>
+          <div class="metric"><div class="k">RSI14</div><div class="v" id="metricRsi">--</div></div>
+          <div class="metric"><div class="k">布林带位置</div><div class="v" id="metricBoll">--</div></div>
+          <div class="metric"><div class="k">MA20</div><div class="v" id="metricMa20Overview">--</div></div>
+          <div class="metric"><div class="k">日线九转</div><div class="v" id="metricTdDaily">--</div></div>
+          <div class="metric"><div class="k">120分九转</div><div class="v" id="metricTd120">--</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>日线走势 · 科创50指数</span><span class="tiny">000688 · MA20 / MA60 / MA200</span></div>
+        <div class="chart-wrap"><canvas id="chart"></canvas></div>
+        <div class="legend">
+          <span><i style="background:#4C6FFF"></i>MA20</span>
+          <span><i style="background:#F59E0B"></i>MA60</span>
+          <span><i style="background:#A78BFA"></i>MA200</span>
+          <span><i style="background:#22C55E"></i>布林下轨</span>
+          <span><i style="background:#EF4444"></i>布林上轨</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>趋势模拟盘</span><button class="refresh-btn" id="goTrendBtn" type="button">详情</button></div>
+        <div class="paper-grid">
+          <div class="metric"><div class="k">总资产</div><div class="v" id="miniTotal">--</div></div>
+          <div class="metric"><div class="k">总收益</div><div class="v" id="miniReturn">--</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-stocks">
+      <div class="card" style="margin-bottom:10px">
+        <div class="card-title"><span>多指数观察</span><span class="tiny">趋势与九转信号以科创50 000688为准 · 其余仅参考</span></div>
+        <div id="indexMarketList"><div class="empty-list">加载指数数据...</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>搜索股票</span><span class="tiny">名称 / 代码 / 拼音</span></div>
+        <div class="search-row">
+          <input class="search-input" id="stockSearchInput" type="text" placeholder="如 贵州茅台 / 600519 / gzmt" autocomplete="off">
+          <button class="btn btn-primary search-btn" id="stockSearchBtn" type="button">搜索</button>
+        </div>
+        <div class="search-results" id="stockSearchResults"></div>
+        <div class="note">搜索沪深A股（含科创板，东方财富搜索优先，腾讯备用）；点搜索结果加入自选并查看。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>自选股票</span><span class="tiny" id="stockWatchCount">0 只</span></div>
+        <div id="stockWatchList"><div class="empty-list">暂无自选，搜索股票后点击「＋自选」</div></div>
+        <div class="note">点击自选股进入子页面：分时图 / 日K线（MA20趋势、九转序列）；长按自选股显示「删除」按钮。</div>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-trend">
+      <div class="card signal-card wait" id="trendSignalCard">
+        <div class="signal-head">
+          <div class="signal-title wait" id="trendSignalTitle">加载中</div>
+          <div class="signal-side" id="trendSignalSide">MA20 + 斜率</div>
+        </div>
+        <div class="signal-desc" id="trendSignalDesc">正在计算日线 MA20 趋势...</div>
+        <div class="signal-reason" id="trendSignalReason"></div>
+        <div class="signal-actions">
+          <button class="btn btn-primary" id="trendCopyBtn" type="button" disabled>复制下单信息</button>
+          <button class="btn btn-ghost" id="trendSimBtn" type="button" disabled>模拟成交</button>
+        </div>
+        <div class="settings-actions">
+          <button class="btn btn-primary" id="trendBrokerOrderBtn" type="button" disabled>复制并打开汇金谷</button>
+          <button class="btn btn-ghost" id="trendBrokerBtn" type="button">打开汇金谷</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>MA20 趋势 · 科创50指数</span><span class="tiny" id="trendTime">000688 · 日线</span></div>
+        <div class="metrics">
+          <div class="metric"><div class="k">指数现价</div><div class="v" id="trendPrice">--</div></div>
+          <div class="metric"><div class="k">MA20（指数）</div><div class="v" id="trendMa20">--</div></div>
+          <div class="metric"><div class="k">MA20 斜率</div><div class="v" id="trendSlope">--</div></div>
+          <div class="metric"><div class="k">偏离</div><div class="v" id="trendDeviation">--</div></div>
+        </div>
+        <div class="note" id="trendConfirmNote">14:50 后确认，避免盘中假突破；T+1。</div>
+        <div class="note">信号用科创50指数 000688 的日线图形计算；实际买入按科创50ETF（默认588000）现价成交。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>九转序列（TD）· 科创50指数</span><span class="tiny">000688 · 收盘 vs 4根前收盘 · 连9计数</span></div>
+        <div class="metrics">
+          <div class="metric"><div class="k">日线九转</div><div class="v" id="trendTdDaily">--</div></div>
+          <div class="metric"><div class="k">120分钟九转</div><div class="v" id="trendTd120">--</div></div>
+        </div>
+        <div class="note">低9：连续9根收盘低于4根前收盘（下跌衰竭，偏买点参考）；高9：连续9根收盘高于4根前收盘（上涨衰竭，偏卖点参考）。徐小明常用日线/120分钟低9共振。</div>
+        <div class="note">低9/高9与MA20趋势无关，只作辅助提示，不自动下单。提前10分钟预提醒（日线14:50、120分钟11:20/14:50）：若已连8根，会提示“收盘价 &lt; 阈值→形成低9；≥ 阈值→不会形成低9”（高9相反）；收盘确认形成后再提醒一次。</div>
+        <div class="note">创业板指、深证成指、上证指数的 MA20 趋势 / 日线九转 / 120分九转，见「自选」页顶部多指数观察。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>今日挂单清单</span><span class="tiny">照抄填汇金谷条件单</span></div>
+        <div class="order-sheet" id="orderSheet">--</div>
+        <div class="settings-actions">
+          <button class="btn btn-primary" id="copySheetBtn" type="button" disabled>复制挂单清单</button>
+          <button class="btn btn-ghost" id="sheetBrokerBtn" type="button" disabled>复制并打开汇金谷</button>
+        </div>
+        <div class="note">信号依据科创50指数 000688，买入标的科创50ETF（588000）；清单只含参数参考，不自动下单；条件单有效期/触发方式以汇金谷页面为准，14:50 后确认后再填。非交易时间不能模拟买卖。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>趋势模拟盘</span><span class="tiny" id="trendPaperMode">初始资金 --</span></div>
+        <div class="paper-total" id="trendTotal">--</div>
+        <div class="paper-return" id="trendReturn">--</div>
+        <div class="paper-grid">
+          <div class="metric"><div class="k">可用现金</div><div class="v" id="trendCash">--</div></div>
+          <div class="metric"><div class="k">持仓市值</div><div class="v" id="trendMarketValue">--</div></div>
+          <div class="metric"><div class="k">持仓</div><div class="v" id="trendShares">--</div></div>
+          <div class="metric"><div class="k">持仓成本</div><div class="v" id="trendAvgCost">--</div></div>
+        </div>
+        <div class="settings-actions">
+          <button class="btn btn-primary" id="trendManualBuyBtn" type="button">手动买入</button>
+          <button class="btn btn-ghost" id="trendManualSellBtn" type="button">手动卖出</button>
+        </div>
+        <div class="settings-actions">
+          <button class="btn btn-ghost" id="trendResetBtn" type="button">重置趋势模拟盘</button>
+        </div>
+        <div class="note" id="trendPositionNote"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>趋势成交</span><span class="tiny">全仓 · 手动实盘</span></div>
+        <div class="list" id="trendTradeList"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-alerts">
+      <div class="card">
+        <div class="card-title"><span>闹钟提醒</span><span class="tiny">买入/卖出持续响铃</span></div>
+        <div class="setting-row">
+          <div class="setting-label">开启通知提醒<small>买卖信号会持续响，直到点通知或“停止闹钟”；开启后台监控后切后台/锁屏也检测</small></div>
+          <div class="setting-control"><label class="switch"><input type="checkbox" id="notifyToggle"><span></span></label></div>
+        </div>
+        <div class="settings-actions">
+          <button class="btn btn-ghost" id="testNotifyBtn" type="button">测试通知</button>
+          <button class="btn btn-ghost" id="testAlarmBtn" type="button">测试闹钟</button>
+        </div>
+        <div class="settings-actions">
+          <button class="btn btn-ghost" id="stopAlarmBtn" type="button">停止闹钟</button>
+          <button class="btn btn-ghost" id="clearAlertsBtn" type="button">清空提醒</button>
+        </div>
+        <div class="settings-actions">
+          <button class="btn btn-ghost" id="batteryExemptBtn" type="button">关闭电池优化</button>
+          <button class="btn btn-ghost" id="batterySettingsBtn" type="button">后台运行设置</button>
+        </div>
+        <div class="settings-actions">
+          <button class="btn btn-ghost" id="alertsBrokerBtn" type="button">打开浙商汇金谷</button>
+        </div>
+        <div class="note" id="bgMonitorStatus">后台监控：--</div>
+        <div class="note">锁屏掉网时：点“关闭电池优化”，并在系统“应用启动管理”里改为手动管理、允许后台活动。闹钟走系统“闹钟”音量；响铃后切后台/锁屏会继续响，直到停止。</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>提醒记录</span><span class="tiny" id="alertCount">0 条</span></div>
+        <div class="list" id="alertList"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-settings">
+      <div class="card">
+        <div class="card-title"><span>标的与资金</span><span class="tiny">趋势模拟参数</span></div>
+        <div class="setting-row">
+          <div class="setting-label">买入标的ETF代码<small>模拟/实盘按此ETF成交，默认588000 科创50ETF；信号固定用科创50指数000688</small></div>
+          <div class="setting-control"><input type="text" id="setSymbol" inputmode="numeric" maxlength="6" value="588000"></div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">总资金<small>趋势模拟账户初始资金，买入时全仓</small></div>
+          <div class="setting-control"><input type="number" id="setCapital" min="1000" step="1000" value="50000"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>趋势策略</span><span class="tiny">日线 MA20 + 斜率</span></div>
+        <div class="setting-row">
+          <div class="setting-label">MA 周期<small>默认 20 日</small></div>
+          <div class="setting-control"><input type="number" id="setTrendMA" min="5" max="60" step="1" value="20"></div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">斜率回看<small>MA20 比几天前高才买</small></div>
+          <div class="setting-control"><input type="number" id="setTrendSlope" min="1" max="10" step="1" value="3"></div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">收盘确认<small>14:50 后确认，避免盘中假突破</small></div>
+          <div class="setting-control"><label class="switch"><input type="checkbox" id="setTrendConfirm" checked><span></span></label></div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">趋势自动模拟成交<small>关闭则只提醒，手动点“模拟成交”</small></div>
+          <div class="setting-control"><label class="switch"><input type="checkbox" id="setTrendAutoSim" checked><span></span></label></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>交易成本</span><span class="tiny">按成交额收取</span></div>
+        <div class="setting-row">
+          <div class="setting-label">佣金率<small>默认万3，按成交额收取</small></div>
+          <div class="setting-control"><input type="number" id="setCommission" min="0" max="0.01" step="0.0001" value="0.0003"></div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">最低佣金<small>A股ETF默认最低 5 元</small></div>
+          <div class="setting-control muted" style="font-size:12px">5 元</div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">滑点<small>买入加价/卖出减价</small></div>
+          <div class="setting-control"><input type="number" id="setSlippage" min="0" max="0.01" step="0.0001" value="0.0005"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>数据与运行</span><span class="tiny">行情仅供参考</span></div>
+        <div class="setting-row">
+          <div class="setting-label">行情刷新<small>交易时段实时刷新：行情与分时每5秒，K线约20秒；休市每60秒</small></div>
+          <div class="setting-control muted" style="font-size:12px">5 秒</div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">数据模式<small>直连东方财富 / 本地代理</small></div>
+          <div class="setting-control">
+            <select id="setDataMode">
+              <option value="direct">直连</option>
+              <option value="proxy">本地代理</option>
+            </select>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">代理地址<small>仅本地代理模式使用</small></div>
+          <div class="setting-control"><input type="text" id="setProxyUrl" value="http://127.0.0.1:8765"></div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">保持屏幕常亮<small>看盘时防止锁屏</small></div>
+          <div class="setting-control"><label class="switch"><input type="checkbox" id="setKeepScreen"><span></span></label></div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">后台常驻监控<small>切后台/锁屏也检测；交易时段约每30秒拉行情，信号持续响铃</small></div>
+          <div class="setting-control"><label class="switch"><input type="checkbox" id="setBgMonitor" checked><span></span></label></div>
+        </div>
+      </div>
+
+      <div class="settings-actions">
+        <button class="btn btn-primary" id="saveSettingsBtn" type="button">保存设置</button>
+        <button class="btn btn-ghost" id="resetAllBtn" type="button">重置全部</button>
+      </div>
+      <div class="note">
+        趋势模拟盘和提醒工具，不构成投资建议，不保证收益。行情来自东方财富公开接口，可能延迟或中断。实盘请自行在券商App下单。
+      </div>
+    </section>
+  </main>
+
+  <div class="detail-page" id="stockDetailPage">
+    <div class="detail-top">
+      <button class="detail-back" id="stockBackBtn" type="button">‹ 返回</button>
+      <div class="detail-top-title"><span id="stockDetailTitle">个股</span><small id="stockDetailCode"></small></div>
+      <span class="detail-top-spacer"></span>
+    </div>
+    <div class="detail-scroll" id="stockDetailScroll">
+      <div id="stockDetailBody"></div>
+    </div>
+  </div>
+
+  <nav class="tabbar">
+    <button class="tab-btn active" type="button" data-tab="overview"><span class="dot"></span>概览</button>
+    <button class="tab-btn" type="button" data-tab="stocks"><span class="dot"></span>自选</button>
+    <button class="tab-btn" type="button" data-tab="trend"><span class="dot"></span>趋势</button>
+    <button class="tab-btn" type="button" data-tab="alerts"><span class="dot"></span>提醒</button>
+    <button class="tab-btn" type="button" data-tab="settings"><span class="dot"></span>设置</button>
+  </nav>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="quant.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
+
+
