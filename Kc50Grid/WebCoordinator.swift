@@ -1,6 +1,7 @@
 import UIKit
 import WebKit
 import UserNotifications
+import CoreFoundation
 
 final class WebCoordinator: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate, UNUserNotificationCenterDelegate {
     weak var webView: WKWebView?
@@ -50,11 +51,21 @@ final class WebCoordinator: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNa
 
     private func resolveFetch(id: Int, ok: Bool, status: Int, data: Data) {
         let okJs = ok ? "true" : "false"
-        let b64 = data.base64EncodedString()
+        let b64 = normalizeToUtf8(data).base64EncodedString()
         let js = "window.__kcFetchResolve && window.__kcFetchResolve(\(id), \(okJs), \(status), '\(b64)');"
         DispatchQueue.main.async { [weak self] in
             self?.webView?.evaluateJavaScript(js, completionHandler: nil)
         }
+    }
+
+    private func normalizeToUtf8(_ data: Data) -> Data {
+        if data.isEmpty { return data }
+        if String(data: data, encoding: .utf8) != nil { return data }
+        let gbRaw = CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue))
+        if let text = String(data: data, encoding: String.Encoding(rawValue: gbRaw)) {
+            return text.data(using: .utf8) ?? data
+        }
+        return data
     }
 
     private func handleBridge(_ body: [String: Any]) {
