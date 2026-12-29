@@ -3,6 +3,23 @@
   var pending = {};
   var seq = 1;
 
+  var OrigTextDecoder = window.TextDecoder;
+  if (OrigTextDecoder) {
+    var LegacyTextDecoder = function (label, options) {
+      var l = String(label || 'utf-8').toLowerCase();
+      if (l === 'gbk' || l === 'gb2312' || l === 'gb18030' || l === 'gb-2312') {
+        this._inner = new OrigTextDecoder('utf-8', options);
+        this.encoding = 'utf-8';
+      } else {
+        return new OrigTextDecoder(label, options);
+      }
+    };
+    LegacyTextDecoder.prototype.decode = function (input, options) {
+      return this._inner.decode(input, options);
+    };
+    window.TextDecoder = LegacyTextDecoder;
+  }
+
   window.__kcFetchResolve = function (id, ok, status, b64) {
     var p = pending[id];
     if (!p) return;
