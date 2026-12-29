@@ -1,4 +1,4 @@
-name: Build iOS IPA (unsigned)
+﻿name: Build iOS IPA (unsigned)
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-14
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -52,3 +52,4 @@ jobs:
           name: Kc50Grid-unsigned-ipa
           path: out/Kc50Grid-unsigned.ipa
           if-no-files-found: error
+
