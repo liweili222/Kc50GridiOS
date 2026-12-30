@@ -2489,14 +2489,15 @@
     stockDetailOpen = false;
     if (el.stockDetailPage) el.stockDetailPage.classList.remove('open');
     renderWatchList();
+    renderAll();
   }
 
   function requestCloseStockDetail() {
+    if (!stockDetailOpen) return;
+    closeStockDetail();
     if (detailHistoryPushed) {
       detailHistoryPushed = false;
-      history.back();
-    } else {
-      closeStockDetail();
+      try { history.back(); } catch (e) {}
     }
   }
 
@@ -2695,6 +2696,7 @@
     if (!def) {
       el.stockDetailTitle.textContent = '个股';
       el.stockDetailCode.textContent = '';
+      el.stockDetailBody.__kcHtml = '';
       el.stockDetailBody.innerHTML = '<div class="empty-list">暂无自选股</div>';
       return;
     }
@@ -2841,7 +2843,10 @@
         '九转与MA均只作指标参考，不构成买卖依据。</div>';
     }
 
-    el.stockDetailBody.innerHTML = html;
+    if (el.stockDetailBody.__kcHtml !== html) {
+      el.stockDetailBody.__kcHtml = html;
+      el.stockDetailBody.innerHTML = html;
+    }
   }
 
   function renderStockChart() {
@@ -3728,6 +3733,10 @@
 
   function renderAll() {
     el.modeBadge.textContent = autoSimLabel();
+    if (stockDetailOpen) {
+      renderDetailViews();
+      return;
+    }
     renderQuote();
     renderIndicators();
     renderTrend();
@@ -3737,10 +3746,6 @@
     renderStocks();
     renderAlerts();
     if (currentTab === 'overview') renderChart();
-    if (stockDetailOpen) {
-      if (stockChartMode === 'minute') renderMinuteChart();
-      else renderStockChart();
-    }
   }
 
   function switchTab(tab) {
@@ -4050,7 +4055,14 @@
       }
       if (info.key) openStockDetail(info.key);
     });
-    el.stockBackBtn.addEventListener('click', requestCloseStockDetail);
+    el.stockBackBtn.addEventListener('click', function (ev) {
+      if (ev && ev.cancelable) ev.preventDefault();
+      requestCloseStockDetail();
+    });
+    el.stockBackBtn.addEventListener('touchend', function (ev) {
+      if (ev.cancelable) ev.preventDefault();
+      requestCloseStockDetail();
+    }, { passive: false });
     window.addEventListener('popstate', function () {
       detailHistoryPushed = false;
       if (stockDetailOpen) closeStockDetail();
