@@ -242,6 +242,22 @@
       try {
         window.webkit.messageHandlers.kcBridge.postMessage({ action: 'keepScreen', on: !!on });
       } catch (e) {}
+    },
+    startAlarm: function (title, message) {
+      try {
+        window.webkit.messageHandlers.kcBridge.postMessage({
+          action: 'startAlarm',
+          title: String(title || ''),
+          message: String(message || '')
+        });
+      } catch (e) {}
+    },
+    stopAlarm: function () {
+      try {
+        return window.prompt('__kc_stop_alarm__') === '1';
+      } catch (e) {
+        return false;
+      }
     }
   };
 })();

@@ -2,9 +2,15 @@ import UIKit
 import WebKit
 import UserNotifications
 import CoreFoundation
+import AVFoundation
 
 final class WebCoordinator: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate, UNUserNotificationCenterDelegate {
     weak var webView: WKWebView?
+
+    private let alarmNotificationId = "kc-alarm"
+    private let alarmCategoryId = "KC_ALARM"
+    private let alarmStopActionId = "KC_ALARM_STOP"
+    private var alarmPlayer: AVAudioPlayer?
 
     private let session: URLSession = {
         let config = URLSessionConfiguration.default
@@ -17,6 +23,9 @@ final class WebCoordinator: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNa
     func prepareNotifications() {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
+        let stopAction = UNNotificationAction(identifier: alarmStopActionId, title: "停止闹钟", options: [])
+        let category = UNNotificationCategory(identifier: alarmCategoryId, actions: [stopAction], intentIdentifiers: [], options: [])
+        center.setNotificationCategories([category])
         center.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
     }
 
@@ -80,10 +89,100 @@ final class WebCoordinator: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNa
                 UIPasteboard.general.string = body["text"] as? String ?? ""
             case "keepScreen":
                 UIApplication.shared.isIdleTimerDisabled = (body["on"] as? Bool) ?? false
+            case "startAlarm":
+                let title = body["title"] as? String ?? "科创50"
+                let message = body["message"] as? String ?? ""
+                self?.startAlarm(title: title, message: message)
+            case "stopAlarm":
+                _ = self?.stopAlarm()
             default:
                 break
             }
         }
+    }
+
+    // MARK: - Alarm reminder (buy/sell signal continuous ring)
+
+    private func startAlarm(title: String, message: String) {
+        _ = stopAlarm()
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default, options: [])
+            try session.setActive(true)
+            let player = try AVAudioPlayer(data: makeAlarmTone())
+            player.numberOfLoops = -1
+            player.volume = 1.0
+            player.prepareToPlay()
+            player.play()
+            alarmPlayer = player
+        } catch {
+            alarmPlayer = nil
+        }
+        let content = UNMutableNotificationContent()
+        content.title = title.isEmpty ? "科创50" : title
+        content.body = message
+        content.categoryIdentifier = alarmCategoryId
+        let request = UNNotificationRequest(identifier: alarmNotificationId, content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
+    }
+
+    @discardableResult
+    private func stopAlarm() -> Bool {
+        let wasPlaying = alarmPlayer?.isPlaying ?? false
+        alarmPlayer?.stop()
+        alarmPlayer = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+        let center = UNUserNotificationCenter.current()
+        center.removeDeliveredNotifications(withIdentifiers: [alarmNotificationId])
+        center.removePendingNotificationRequests(withIdentifiers: [alarmNotificationId])
+        return wasPlaying
+    }
+
+    private func appendUInt32(_ data: inout Data, _ value: UInt32) {
+        var v = value.littleEndian
+        withUnsafeBytes(of: &v) { data.append(contentsOf: $0) }
+    }
+
+    private func appendUInt16(_ data: inout Data, _ value: UInt16) {
+        var v = value.littleEndian
+        withUnsafeBytes(of: &v) { data.append(contentsOf: $0) }
+    }
+
+    private func makeAlarmTone() -> Data {
+        let sampleRate = 22050
+        let duration = 1.0
+        let totalSamples = Int(Double(sampleRate) * duration)
+        var samples = [Int16](repeating: 0, count: totalSamples)
+        for i in 0..<totalSamples {
+            let t = Double(i) / Double(sampleRate)
+            var env = 0.0
+            if t < 0.3 {
+                env = sin(Double.pi * t / 0.3)
+            } else if t >= 0.4 && t < 0.7 {
+                env = sin(Double.pi * (t - 0.4) / 0.3)
+            }
+            let v = sin(2.0 * Double.pi * 880.0 * t) * env
+            samples[i] = Int16(max(-1.0, min(1.0, v)) * 16000.0)
+        }
+        var data = Data()
+        data.append(contentsOf: [0x52, 0x49, 0x46, 0x46]) // RIFF
+        appendUInt32(&data, UInt32(36 + totalSamples * 2))
+        data.append(contentsOf: [0x57, 0x41, 0x56, 0x45]) // WAVE
+        data.append(contentsOf: [0x66, 0x6D, 0x74, 0x20]) // fmt 
+        appendUInt32(&data, 16)
+        appendUInt16(&data, 1) // PCM
+        appendUInt16(&data, 1) // mono
+        appendUInt32(&data, UInt32(sampleRate))
+        appendUInt32(&data, UInt32(sampleRate * 2))
+        appendUInt16(&data, 2)
+        appendUInt16(&data, 16)
+        data.append(contentsOf: [0x64, 0x61, 0x74, 0x61]) // data
+        appendUInt32(&data, UInt32(totalSamples * 2))
+        for s in samples {
+            var v = s.littleEndian
+            withUnsafeBytes(of: &v) { data.append(contentsOf: $0) }
+        }
+        return data
     }
 
     private func postNotification(title: String, message: String) {
@@ -99,11 +198,39 @@ final class WebCoordinator: NSObject, WKScriptMessageHandler, WKUIDelegate, WKNa
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        if notification.request.content.categoryIdentifier == alarmCategoryId {
+            if #available(iOS 14.0, *) {
+                completionHandler([.banner, .list])
+            } else {
+                completionHandler([.alert])
+            }
+            return
+        }
         if #available(iOS 14.0, *) {
             completionHandler([.banner, .list, .sound])
         } else {
             completionHandler([.alert, .sound])
         }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        if response.actionIdentifier == alarmStopActionId {
+            DispatchQueue.main.async { [weak self] in
+                _ = self?.stopAlarm()
+            }
+        }
+        completionHandler()
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
+        if prompt == "__kc_stop_alarm__" {
+            let hadAlarm = stopAlarm()
+            completionHandler(hadAlarm ? "1" : "0")
+            return
+        }
+        completionHandler(nil)
     }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
