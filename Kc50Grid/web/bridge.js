@@ -28,6 +28,51 @@
     }
     return new Uint8Array(0);
   }
+  function isValidUtf8(b) {
+    var i = 0;
+    var n = b.length;
+    while (i < n) {
+      var c = b[i];
+      if (c < 0x80) { i++; continue; }
+      if (c >= 0xC2 && c <= 0xDF) {
+        if (i + 1 >= n || (b[i + 1] & 0xC0) !== 0x80) return false;
+        i += 2;
+        continue;
+      }
+      if (c === 0xE0) {
+        if (i + 2 >= n || b[i + 1] < 0xA0 || b[i + 1] > 0xBF || (b[i + 2] & 0xC0) !== 0x80) return false;
+        i += 3;
+        continue;
+      }
+      if ((c >= 0xE1 && c <= 0xEC) || (c >= 0xEE && c <= 0xEF)) {
+        if (i + 2 >= n || (b[i + 1] & 0xC0) !== 0x80 || (b[i + 2] & 0xC0) !== 0x80) return false;
+        i += 3;
+        continue;
+      }
+      if (c === 0xED) {
+        if (i + 2 >= n || b[i + 1] < 0x80 || b[i + 1] > 0x9F || (b[i + 2] & 0xC0) !== 0x80) return false;
+        i += 3;
+        continue;
+      }
+      if (c === 0xF0) {
+        if (i + 3 >= n || b[i + 1] < 0x90 || b[i + 1] > 0xBF || (b[i + 2] & 0xC0) !== 0x80 || (b[i + 3] & 0xC0) !== 0x80) return false;
+        i += 4;
+        continue;
+      }
+      if (c >= 0xF1 && c <= 0xF3) {
+        if (i + 3 >= n || (b[i + 1] & 0xC0) !== 0x80 || (b[i + 2] & 0xC0) !== 0x80 || (b[i + 3] & 0xC0) !== 0x80) return false;
+        i += 4;
+        continue;
+      }
+      if (c === 0xF4) {
+        if (i + 3 >= n || b[i + 1] < 0x80 || b[i + 1] > 0x8F || (b[i + 2] & 0xC0) !== 0x80 || (b[i + 3] & 0xC0) !== 0x80) return false;
+        i += 4;
+        continue;
+      }
+      return false;
+    }
+    return true;
+  }
   function decodeGbkBytes(bytes) {
     var tbl = getGbkTable();
     var out = '';
@@ -64,13 +109,66 @@
       if (!this._gbk) return this._inner.decode(input, options);
       var bytes = toBytes(input);
       if (!bytes.length) return '';
-      try {
-        return new OrigTextDecoder('utf-8', { fatal: true }).decode(bytes);
-      } catch (e) {}
+      if (isValidUtf8(bytes)) return new OrigTextDecoder('utf-8').decode(bytes);
       return decodeGbkBytes(bytes);
     };
     window.TextDecoder = LegacyTextDecoder;
   }
+
+  var IOS_COMPAT_BASE = [
+    'body{-webkit-touch-callout:none;}',
+    'input,textarea,select{-webkit-user-select:text;-webkit-touch-callout:default;}',
+    'html{-webkit-text-size-adjust:100%;}'
+  ];
+  var IOS_NOGAP_RULES = [
+    'html.nogap .quote-meta > * + *{margin-left:12px;}',
+    'html.nogap .signal-head > * + *{margin-left:8px;}',
+    'html.nogap .signal-actions > * + *{margin-left:8px;}',
+    'html.nogap .legend > * + *{margin-left:10px;}',
+    'html.nogap .grid-row > * + *{margin-left:8px;}',
+    'html.nogap .grid-toolbar > * + *{margin-left:8px;}',
+    'html.nogap .lot-row > * + *{margin-left:8px;}',
+    'html.nogap .list-row > * + *{margin-left:8px;}',
+    'html.nogap .setting-row > * + *{margin-left:10px;}',
+    'html.nogap .settings-actions > * + *{margin-left:8px;}',
+    'html.nogap .idx-head > * + *{margin-left:8px;}',
+    'html.nogap .im-top > * + *{margin-left:4px;}',
+    'html.nogap .im-line > * + *{margin-left:4px;}',
+    'html.nogap .tab-btn > * + *{margin-top:3px;}',
+    'html.nogap .search-row > * + *{margin-left:8px;}',
+    'html.nogap .sr-row > * + *{margin-left:8px;}',
+    'html.nogap .wl-row > * + *{margin-left:8px;}',
+    'html.nogap .chart-tabs > * + *{margin-left:4px;}'
+  ];
+  function installIosCompat() {
+    try {
+      if (document.getElementById('kc-ios-compat')) return;
+      var supportsGap = true;
+      try {
+        var probe = document.createElement('div');
+        probe.style.cssText = 'display:flex;flex-direction:column;gap:1px;position:absolute;visibility:hidden;top:0;left:0;';
+        var c1 = document.createElement('div');
+        var c2 = document.createElement('div');
+        c2.style.height = '1px';
+        probe.appendChild(c1);
+        probe.appendChild(c2);
+        (document.body || document.documentElement).appendChild(probe);
+        supportsGap = c2.offsetTop >= 1;
+        if (probe.parentNode) probe.parentNode.removeChild(probe);
+      } catch (e) { supportsGap = true; }
+      var css = IOS_COMPAT_BASE.slice();
+      if (!supportsGap) {
+        css = css.concat(IOS_NOGAP_RULES);
+        if (document.documentElement) document.documentElement.className += (document.documentElement.className ? ' ' : '') + 'nogap';
+      }
+      var style = document.createElement('style');
+      style.id = 'kc-ios-compat';
+      style.textContent = css.join('\n');
+      (document.head || document.documentElement).appendChild(style);
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installIosCompat);
+  else installIosCompat();
 
   window.__kcFetchResolve = function (id, ok, status, b64) {
     var p = pending[id];

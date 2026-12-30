@@ -2,14 +2,14 @@ name: Kc50Grid
 options:
   bundleIdPrefix: com.kc50grid
   deploymentTarget:
-    iOS: "15.0"
+    iOS: "13.0"
   developmentLanguage: zh-Hans
   createIntermediateGroups: true
 targets:
   Kc50Grid:
     type: application
     platform: iOS
-    deploymentTarget: "15.0"
+    deploymentTarget: "13.0"
     sources:
       - path: Kc50Grid
         excludes:
@@ -23,8 +23,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.kc50grid.ios
         PRODUCT_NAME: Kc50Grid
         INFOPLIST_FILE: Kc50Grid/Info.plist
-        MARKETING_VERSION: "1.5.7"
-        CURRENT_PROJECT_VERSION: "26"
+        MARKETING_VERSION: "1.5.8"
+        CURRENT_PROJECT_VERSION: "27"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Manual

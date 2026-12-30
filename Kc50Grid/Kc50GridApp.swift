@@ -1,34 +1,33 @@
-import SwiftUI
+import UIKit
 import WebKit
 
 @main
-struct Kc50GridApp: App {
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .preferredColorScheme(.dark)
-        }
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        let win = UIWindow(frame: UIScreen.main.bounds)
+        win.backgroundColor = UIColor(red: 11.0 / 255.0, green: 18.0 / 255.0, blue: 32.0 / 255.0, alpha: 1.0)
+        win.rootViewController = WebViewController()
+        win.makeKeyAndVisible()
+        window = win
+        return true
     }
 }
 
-struct ContentView: View {
-    private let bg = Color(red: 11.0 / 255.0, green: 18.0 / 255.0, blue: 32.0 / 255.0)
+final class WebViewController: UIViewController {
+    private let coordinator = WebCoordinator()
+    private var webView: WKWebView?
 
-    var body: some View {
-        ZStack {
-            bg.ignoresSafeArea()
-            WebViewContainer()
-        }
-    }
-}
-
-struct WebViewContainer: UIViewRepresentable {
-    func makeCoordinator() -> WebCoordinator {
-        WebCoordinator()
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        return .lightContent
     }
 
-    func makeUIView(context: Context) -> WKWebView {
-        let coordinator = context.coordinator
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let bg = UIColor(red: 11.0 / 255.0, green: 18.0 / 255.0, blue: 32.0 / 255.0, alpha: 1.0)
+        view.backgroundColor = bg
+
         let controller = WKUserContentController()
         controller.add(coordinator, name: "kcFetch")
         controller.add(coordinator, name: "kcBridge")
@@ -41,32 +40,31 @@ struct WebViewContainer: UIViewRepresentable {
         config.userContentController = controller
         config.allowsInlineMediaPlayback = true
 
-        let webView = WKWebView(frame: .zero, configuration: config)
-        coordinator.webView = webView
-        webView.navigationDelegate = coordinator
-        webView.uiDelegate = coordinator
-        webView.isOpaque = false
-        webView.backgroundColor = UIColor(red: 11.0 / 255.0, green: 18.0 / 255.0, blue: 32.0 / 255.0, alpha: 1.0)
-        webView.scrollView.isScrollEnabled = false
-        webView.scrollView.bounces = false
-        webView.scrollView.showsVerticalScrollIndicator = false
-        webView.scrollView.showsHorizontalScrollIndicator = false
+        let wv = WKWebView(frame: .zero, configuration: config)
+        coordinator.webView = wv
+        wv.navigationDelegate = coordinator
+        wv.uiDelegate = coordinator
+        wv.isOpaque = false
+        wv.backgroundColor = bg
+        wv.scrollView.isScrollEnabled = false
+        wv.scrollView.bounces = false
+        wv.scrollView.showsVerticalScrollIndicator = false
+        wv.scrollView.showsHorizontalScrollIndicator = false
         if #available(iOS 16.4, *) {
-            webView.isInspectable = true
+            wv.isInspectable = true
         }
+        wv.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(wv)
+        wv.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor).isActive = true
+        wv.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor).isActive = true
+        wv.leadingAnchor.constraint(equalTo: view.leadingAnchor).isActive = true
+        wv.trailingAnchor.constraint(equalTo: view.trailingAnchor).isActive = true
+        webView = wv
+
         if let htmlURL = Bundle.main.url(forResource: "index", withExtension: "html") {
             let readRoot = Bundle.main.resourceURL ?? htmlURL.deletingLastPathComponent()
-            webView.loadFileURL(htmlURL, allowingReadAccessTo: readRoot)
+            wv.loadFileURL(htmlURL, allowingReadAccessTo: readRoot)
         }
         coordinator.prepareNotifications()
-        return webView
-    }
-
-    func updateUIView(_ uiView: WKWebView, context: Context) {
-    }
-
-    static func dismantleUIView(_ uiView: WKWebView, coordinator: WebCoordinator) {
-        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "kcFetch")
-        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "kcBridge")
     }
 }
